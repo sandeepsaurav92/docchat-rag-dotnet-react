@@ -5,9 +5,14 @@ export interface ChatMessage { id: string; role: 'user' | 'assistant'; content: 
 export interface DocItem { id: string; name: string; pages: number; chunks: number; sizeKb: number; uploadedAt: string; status: string }
 export interface AdminStats { documents: number; chunks: number; questions: number; users: number; topDocuments: { name: string; questions: number }[] }
 
+// API base URL: empty in local dev (Vite proxy / same origin); set
+// VITE_API_URL at build time when the frontend is hosted separately
+// (e.g. GitHub Pages) from the API (e.g. Render).
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+
 const token = () => localStorage.getItem('docchat_token') ?? '';
 async function req<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, { ...init, headers: { Authorization: `Bearer ${token()}`, ...(init?.headers ?? {}) } });
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers: { Authorization: `Bearer ${token()}`, ...(init?.headers ?? {}) } });
   if (!res.ok) throw new Error(`API ${res.status}`);
   return res.json() as Promise<T>;
 }
