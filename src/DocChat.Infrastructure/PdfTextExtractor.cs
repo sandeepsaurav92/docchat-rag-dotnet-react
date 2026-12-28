@@ -107,8 +107,16 @@ public class PdfTextExtractor : IDocumentTextExtractor
             // under-report on some files, so cross-check the /Count in
             // the Pages tree and take the largest believable value.
             pageCount = Math.Max(pdf.NumberOfPages, CountFromPagesTree(bytes));
+            var seen = new HashSet<int>();
+            foreach (var page in pdf.GetPages())
+            {
+                try { pages.Add((page.Number, ExtractPageText(page))); seen.Add(page.Number); }
+                catch (Exception ex) { LogLayer("page", page.Number, ex); }
+            }
+            // Fill any pages enumeration missed.
             for (var i = 1; i <= pageCount; i++)
             {
+                if (seen.Contains(i)) continue;
                 try
                 {
                     var page = pdf.GetPage(i);
