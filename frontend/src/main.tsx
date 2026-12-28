@@ -12,6 +12,7 @@ function Shell() {
   const nav = useNavigate();
   if (pathname === '/login') return <Routes><Route path="/login" element={<LoginPage />} /></Routes>;
   if (!isLoggedIn()) return <Navigate to="/login" replace />;
+  const signOut = () => { localStorage.removeItem('docchat_token'); nav('/login'); };
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -20,12 +21,16 @@ function Shell() {
         <nav className="nav">
           <NavLink to="/" end>💬 Chat</NavLink>
           <NavLink to="/admin">📊 Admin stats</NavLink>
-          <a href="#" onClick={e => { e.preventDefault(); localStorage.removeItem('docchat_token'); nav('/login'); }}>🔐 Sign out</a>
+          <button type="button" className="nav-signout" onClick={signOut}>🔐 Sign out</button>
         </nav>
         <div className="side-card"><b>How it works</b>
           <p>Documents are chunked, embedded and indexed. Questions retrieve the closest chunks, and the AI answers only from them — with citations.</p></div>
       </aside>
       <main className="main">
+        <header className="topbar">
+          <span className="topbar-brand">DocChat</span>
+          <button type="button" className="signout-btn" onClick={signOut}>🔐 Sign out</button>
+        </header>
         <Routes>
           <Route path="/" element={<ChatPage />} />
           <Route path="/admin" element={<AdminPage />} />
