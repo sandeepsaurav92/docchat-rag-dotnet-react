@@ -37,6 +37,20 @@ export default function ChatPage() {
     catch (e) { setError(e instanceof Error ? e.message : 'Upload failed.'); }
   }
 
+  async function onClearAll() {
+    if (!window.confirm('Delete ALL documents, indexed chunks and messages? This cannot be undone.')) return;
+    setError('');
+    try { await api.clearAll(); setDocs([]); setMsgs([]); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Clear failed.'); }
+  }
+
+  async function onDeleteDoc(id: string, name: string) {
+    if (!window.confirm(`Delete "${name}" and its indexed chunks?`)) return;
+    setError('');
+    try { await api.deleteDocument(id); setDocs(d => d.filter(x => x.id !== id)); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Delete failed.'); }
+  }
+
   const totalChunks = docs.reduce((a, d) => a + d.chunks, 0);
   return (
     <>
@@ -51,13 +65,17 @@ export default function ChatPage() {
       <div className="grid">
         <div className="card">
           <h3>📚 Knowledge base</h3>
+          <button className="btn" style={{ background: '#dc2626', marginBottom: 8 }} onClick={onClearAll}>
+            🗑️ Clear all (zero everything)</button>
           <label className="upload">⬆️ Drop a PDF or text file<br /><small>Chunked, embedded and indexed automatically</small>
             <input type="file" accept=".pdf,.txt,.md" hidden onChange={onUpload} /></label>
           <div style={{ marginTop: 8 }}>
             {docs.map(d => (
               <div className="doc" key={d.id}><div className="doc-ic">📄</div>
                 <div><b>{d.name}</b><small>{d.pages} pages · {d.chunks} chunks · {d.uploadedAt}</small></div>
-                <span className="badge">{d.status}</span></div>
+                <span className="badge">{d.status}</span>
+                <button title={`Delete ${d.name}`} onClick={() => onDeleteDoc(d.id, d.name)}
+                  style={{ background: 'transparent', border: 'none', cursor: 'pointer', fontSize: 16 }}>🗑️</button></div>
             ))}
           </div>
         </div>

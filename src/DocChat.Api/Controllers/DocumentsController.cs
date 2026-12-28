@@ -12,6 +12,21 @@ public class DocumentsController(RagService rag, InMemoryVectorStore store, ILog
     [HttpGet]
     public IActionResult List() => Ok(store.Documents);
 
+    /// <summary>Delete one document and its indexed chunks.</summary>
+    [HttpDelete("{id:guid}")]
+    public IActionResult Delete(Guid id) =>
+        rag.DeleteDocument(id)
+            ? Ok(new { message = "Document deleted.", documents = store.Documents.Count, chunks = store.ChunkCount })
+            : NotFound(new { message = "Document not found." });
+
+    /// <summary>Clear everything: all documents, chunks and chat history back to zero.</summary>
+    [HttpDelete]
+    public IActionResult ClearAll()
+    {
+        rag.ClearAll();
+        return Ok(new { message = "All documents cleared.", documents = 0, chunks = 0, messages = 0 });
+    }
+
     /// <summary>Upload a PDF/text file: extract -> chunk -> embed -> index.</summary>
     [HttpPost]
     [RequestSizeLimit(25 * 1024 * 1024)]

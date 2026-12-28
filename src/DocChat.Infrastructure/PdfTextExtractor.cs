@@ -101,12 +101,18 @@ public class PdfTextExtractor : IDocumentTextExtractor
         {
             using var pdf = PdfDocument.Open(bytes);
             // True page count from the document catalog, even if some
-            // pages later fail extraction.
-            pageCount = pdf.NumberOfPages;
-            foreach (var page in pdf.GetPages())
+            // pages later fail extraction. PdfPig's NumberOfPages can
+            // under-report on some files, so cross-check the /Count in
+            // the Pages tree and take the largest believable value.
+            pageCount = Math.Max(pdf.NumberOfPages, CountFromPagesTree(bytes));
+            for (var i = 1; i <= pageCount; i++)
             {
-                try { pages.Add((page.Number, ExtractPageText(page))); }
-                catch (Exception ex) { LogLayer("page", page.Number, ex); }
+                try
+                {
+                    var page = pdf.GetPage(i);
+                    pages.Add((page.Number, ExtractPageText(page)));
+                }
+                catch (Exception ex) { LogLayer("page", i, ex); }
             }
         }
         catch (Exception ex)
@@ -116,6 +122,15 @@ public class PdfTextExtractor : IDocumentTextExtractor
             Console.Error.WriteLine($"PdfPig failed to parse PDF, will try raw fallback: {ex.GetType().Name}: {ex.Message}");
         }
         return (pages, Math.Max(pageCount, pages.Count));
+    }
+
+    private static int CountFromPagesTree(byte[] bytes)
+    {
+        var content = Encoding.Latin1.GetString(bytes);
+        var best = 0;
+        foreach (Match m in Regex.Matches(content, @"/Type\s*/Pages\b[^>]*?/Count\s+(\d+)", RegexOptions.Singleline))
+            if (int.TryParse(m.Groups[1].Value, out var n)) best = Math.Max(best, n);
+        return best;
     }
 
     private static string ExtractPageText(Page page)

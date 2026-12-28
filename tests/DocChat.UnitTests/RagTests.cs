@@ -154,4 +154,38 @@ public class RagTests
         sb.Append($"trailer << /Size {objects.Count + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF");
         return Encoding.Latin1.GetBytes(sb.ToString());
     }
+
+    [Fact]
+    public async Task ClearAll_And_DeleteDocument_ZeroEverything()
+    {
+        var store = new InMemoryVectorStore();
+        var rag = new RagService(
+            new PdfTextExtractor(),
+            new LocalHashEmbeddingService(),
+            store,
+            new SemanticKernelAnswerService(null, null, null));
+
+        var text = "Employees are entitled to 24 days of annual leave every year.";
+        using var s1 = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        var doc1 = await rag.IngestAsync(s1, "one.txt", text.Length);
+        using var s2 = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        await rag.IngestAsync(s2, "two.txt", text.Length);
+        await rag.AskAsync("How many leave days?");
+        Assert.Equal(2, store.Documents.Count);
+        Assert.True(store.ChunkCount > 0);
+        Assert.NotEmpty(rag.History);
+
+        Assert.True(rag.DeleteDocument(doc1.Id));
+        Assert.Single(store.Documents);
+        Assert.False(rag.DeleteDocument(doc1.Id));
+
+        rag.ClearAll();
+        Assert.Empty(store.Documents);
+        Assert.Equal(0, store.ChunkCount);
+        Assert.Empty(rag.History);
+        var stats = rag.Stats();
+        Assert.Equal(0, stats.Documents);
+        Assert.Equal(0, stats.Chunks);
+        Assert.Equal(0, stats.Questions);
+    }
 }

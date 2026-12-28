@@ -44,5 +44,9 @@ export const api = {
   },
   ask: (question: string): Promise<ChatMessage> =>
     req('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ question }) }),
+  deleteDocument: (id: string): Promise<{ message: string }> =>
+    req(`/api/documents/${id}`, { method: 'DELETE' }),
+  clearAll: (): Promise<{ message: string }> =>
+    req('/api/documents', { method: 'DELETE' }),
   stats: (): Promise<AdminStats> => req('/api/admin/stats'),
 };

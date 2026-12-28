@@ -51,6 +51,16 @@ public class RagService(
         return exchange;
     }
 
+    /// <summary>Delete one document (and its chunks). False if unknown.</summary>
+    public bool DeleteDocument(Guid documentId) => store.RemoveDocument(documentId);
+
+    /// <summary>Zero everything: all documents, chunks and chat history.</summary>
+    public void ClearAll()
+    {
+        store.Clear();
+        lock (_historyLock) _history.Clear();
+    }
+
     public IReadOnlyList<ChatExchange> History
     {
         get { lock (_historyLock) return _history.OrderByDescending(h => h.AskedAt).ToList(); }
