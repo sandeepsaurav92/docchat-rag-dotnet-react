@@ -3,8 +3,10 @@ import { api, AdminStats } from '../api/client';
 
 export default function AdminPage() {
   const [s, setS] = useState<AdminStats | null>(null);
-  useEffect(() => { api.stats().then(setS); }, []);
-  if (!s) return <p>Loading…</p>;
+  const [error, setError] = useState('');
+  useEffect(() => { api.stats().then(setS).catch(e => setError(e.message)); }, []);
+  if (error) return <p style={{ color: '#f87171' }}>{error}</p>;
+  if (!s) return <p>Loading… (free API may take up to a minute to wake)</p>;
   return (
     <>
       <div className="hero"><h1>Admin <span>dashboard</span></h1><p>Usage across the knowledge base.</p></div>

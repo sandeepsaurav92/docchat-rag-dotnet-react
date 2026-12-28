@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { isLoggedIn } from './api/client';
 import ChatPage from './pages/ChatPage';
 import LoginPage from './pages/LoginPage';
 import AdminPage from './pages/AdminPage';
@@ -8,7 +9,9 @@ import './styles.css';
 
 function Shell() {
   const { pathname } = useLocation();
+  const nav = useNavigate();
   if (pathname === '/login') return <Routes><Route path="/login" element={<LoginPage />} /></Routes>;
+  if (!isLoggedIn()) return <Navigate to="/login" replace />;
   return (
     <div className="shell">
       <aside className="sidebar">
@@ -17,7 +20,7 @@ function Shell() {
         <nav className="nav">
           <NavLink to="/" end>💬 Chat</NavLink>
           <NavLink to="/admin">📊 Admin stats</NavLink>
-          <NavLink to="/login">🔐 Sign in</NavLink>
+          <a href="#" onClick={e => { e.preventDefault(); localStorage.removeItem('docchat_token'); nav('/login'); }}>🔐 Sign out</a>
         </nav>
         <div className="side-card"><b>How it works</b>
           <p>Documents are chunked, embedded and indexed. Questions retrieve the closest chunks, and the AI answers only from them — with citations.</p></div>

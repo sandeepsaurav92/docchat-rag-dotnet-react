@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, ChatMessage, DocItem } from '../api/client';
 
-const seed: ChatMessage[] = [
-  { id: 's1', role: 'user', content: 'How many annual leave days do I get, and can I carry them forward?' },
-  { id: 's2', role: 'assistant', content: 'Based on your documents, the leave policy allows 24 days of annual leave, and carry-forward is capped at 10 days into the next year.',
-    citations: [{ documentName: 'Employee-Handbook-2026.pdf', page: 18, snippet: 'Employees are entitled to 24 days of annual leave. A maximum of 10 unused days may be carried forward…', score: 0.92 }] },
-];
 
 export default function ChatPage() {
   const [docs, setDocs] = useState<DocItem[]>([]);
-  const [msgs, setMsgs] = useState<ChatMessage[]>(seed);
+  const [msgs, setMsgs] = useState<ChatMessage[]>([]);
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { api.documents().then(setDocs); }, []);
+  useEffect(() => { api.documents().then(setDocs).catch(e => setError(e.message)); }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
 
   async function ask() {
     if (!q.trim() || busy) return;
     const question = q; setQ(''); setBusy(true);
     setMsgs(m => [...m, { id: crypto.randomUUID(), role: 'user', content: question }]);
-    const answer = await api.ask(question);
+    let answer: ChatMessage;
+    try { answer = await api.ask(question); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Question failed.'); setBusy(false); return; }
     // Streaming-style reveal: type the answer out word by word.
     setMsgs(m => [...m, { ...answer, content: '' }]);
     const words = answer.content.split(' ');
@@ -34,8 +32,9 @@ export default function ChatPage() {
 
   async function onUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]; if (!file) return;
+    setError('');
     try { const doc = await api.upload(file); setDocs(d => [doc, ...d]); }
-    catch { setDocs(d => [{ id: crypto.randomUUID(), name: file.name, pages: 1, chunks: 12, sizeKb: Math.round(file.size / 1024), uploadedAt: 'today', status: 'Indexed' }, ...d]); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Upload failed.'); }
   }
 
   const totalChunks = docs.reduce((a, d) => a + d.chunks, 0);
@@ -44,10 +43,11 @@ export default function ChatPage() {
       <div className="hero"><h1>Chat with your <span>documents</span></h1>
         <p>Upload PDFs, ask questions, get answers grounded in your files — with citations.</p></div>
       <div className="stats">
-        {[['Documents', docs.length], ['Indexed chunks', totalChunks.toLocaleString()], ['Questions asked', 286], ['Avg. answer time', '1.2s']].map(([l, n]) => (
+        {[['Documents', docs.length], ['Indexed chunks', totalChunks.toLocaleString()], ['Messages', msgs.length], ['API', 'Live']].map(([l, n]) => (
           <div className="stat" key={l as string}><div className="n">{n}</div><div className="l">{l}</div><div className="bar" /></div>
         ))}
       </div>
+      {error && <p style={{ color: '#f87171' }}>{error}</p>}
       <div className="grid">
         <div className="card">
           <h3>📚 Knowledge base</h3>
@@ -71,7 +71,7 @@ export default function ChatPage() {
                 ))}
               </div>
             ))}
-            {busy && <div className="typing">Searching your documents…</div>}
+            {busy && <div className="typing">Searching your documents… (first request may take up to a minute while the free API wakes)</div>}
             <div ref={endRef} />
           </div>
           <div className="composer">
