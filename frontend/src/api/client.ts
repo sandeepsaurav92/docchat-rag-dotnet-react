@@ -24,7 +24,13 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
       : 'Could not reach the API. Check your connection and try again.');
   } finally { clearTimeout(timer); }
   if (res.status === 401) { localStorage.removeItem('docchat_token'); throw new Error('Session expired or not signed in. Please sign in again.'); }
-  if (!res.ok) throw new Error(`API error ${res.status}. Please try again.`);
+  if (!res.ok) {
+    // Surface the API's own error message when it sends one (e.g. 422
+    // "no extractable text in this PDF") instead of a generic failure.
+    let message = '';
+    try { message = (await res.clone().json())?.message ?? ''; } catch { /* non-JSON error body */ }
+    throw new Error(message || `API error ${res.status}. Please try again.`);
+  }
   return res.json() as Promise<T>;
 }
 
