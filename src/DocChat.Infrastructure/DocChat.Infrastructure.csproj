@@ -7,6 +7,6 @@
   <ItemGroup>
     <ProjectReference Include="..\DocChat.Core\DocChat.Core.csproj" />
     <PackageReference Include="Microsoft.SemanticKernel" Version="1.32.0" />
-    <PackageReference Include="UglyToad.PdfPig" Version="0.1.9" />
+    <PackageReference Include="UglyToad.PdfPig" Version="0.1.9-alpha001-patch1" />
   </ItemGroup>
 </Project>
