@@ -1,0 +1,11 @@
+services:
+  api:
+    build: .
+    ports: ["5000:8080"]
+    environment:
+      # Fill these to enable real Azure OpenAI embeddings + answers.
+      # Leave empty to run with the local fallback (no keys needed).
+      AzureOpenAI__Endpoint: "${AZURE_OPENAI_ENDPOINT:-}"
+      AzureOpenAI__ApiKey: "${AZURE_OPENAI_API_KEY:-}"
+      AzureOpenAI__ChatDeployment: "gpt-4o-mini"
+      AzureOpenAI__EmbeddingDeployment: "text-embedding-3-small"
