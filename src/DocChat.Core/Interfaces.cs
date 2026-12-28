@@ -18,10 +18,15 @@ public interface IVectorStore
     int ChunkCount { get; }
 }
 
+// Result of text extraction: the usable per-page text plus the true
+// page count of the document (which can exceed Pages.Count when some
+// pages yield no usable text, e.g. scanned or legacy-font pages).
+public record ExtractionResult(IReadOnlyList<(int Page, string Text)> Pages, int PageCount);
+
 // Extracts text page-by-page from an uploaded file.
 public interface IDocumentTextExtractor
 {
-    IReadOnlyList<(int Page, string Text)> Extract(Stream stream, string fileName);
+    ExtractionResult Extract(Stream stream, string fileName);
 }
 
 // Produces the final answer from retrieved chunks (Semantic Kernel + Azure

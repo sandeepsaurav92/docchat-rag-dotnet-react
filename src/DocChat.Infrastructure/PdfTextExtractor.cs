@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using DocChat.Core;
@@ -19,12 +20,14 @@ namespace DocChat.Infrastructure;
 ///   3. Raw letters concatenated
 /// and if PdfPig cannot open/parse the file at all, a last-resort scan
 /// pulls literal strings out of the PDF content streams ((...) Tj / TJ).
-/// Only when every layer yields nothing do we throw a clear
+/// Extracted text is validated: binary garbage (scanned or legacy-font
+/// PDFs) is rejected instead of indexed. Only when no usable text
+/// remains do we throw a clear
 /// InvalidOperationException, which the API maps to HTTP 422.
 /// </summary>
 public class PdfTextExtractor : IDocumentTextExtractor
 {
-    public IReadOnlyList<(int Page, string Text)> Extract(Stream stream, string fileName)
+    public ExtractionResult Extract(Stream stream, string fileName)
     {
         // Buffer first: uploaded-file streams are not guaranteed seekable,
         // and PdfPig needs random access.
@@ -33,32 +36,78 @@ public class PdfTextExtractor : IDocumentTextExtractor
         var bytes = buffer.ToArray();
 
         if (!fileName.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase))
-            return new List<(int, string)> { (1, Encoding.UTF8.GetString(bytes)) };
+            return new ExtractionResult(
+                new List<(int, string)> { (1, Encoding.UTF8.GetString(bytes)) }, 1);
 
-        var pages = ExtractWithPdfPig(bytes);
-        if (pages.All(p => string.IsNullOrWhiteSpace(p.Text)))
+        var (pages, pageCount) = ExtractWithPdfPig(bytes);
+
+        // Drop pages whose "text" is binary garbage. This happens with
+        // scanned PDFs and legacy non-Unicode fonts (e.g. old Devanagari
+        // fonts): extraction returns compressed-stream bytes or gibberish
+        // instead of real characters. Indexing that would poison answers.
+        var usable = pages.Where(p => !string.IsNullOrWhiteSpace(p.Text) && !IsMostlyGarbage(p.Text)).ToList();
+
+        if (usable.Count == 0)
         {
             var raw = ExtractRawContentStrings(bytes);
-            if (!string.IsNullOrWhiteSpace(raw))
-                pages = new List<(int, string)> { (1, raw) };
+            if (!string.IsNullOrWhiteSpace(raw) && !IsMostlyGarbage(raw))
+                usable = new List<(int, string)> { (1, raw) };
         }
 
-        if (pages.All(p => string.IsNullOrWhiteSpace(p.Text)))
+        if (usable.Count == 0)
             throw new InvalidOperationException(
-                "No extractable text found in this PDF. It may be a scanned/image-only PDF, " +
-                "which needs OCR (not supported yet). Please upload a text-based PDF or a .txt file.");
+                $"No readable text could be extracted from this PDF ({pageCount} page(s)). " +
+                "It is likely a scanned/image-only PDF or uses a legacy non-Unicode font, " +
+                "so its text layer is not real characters. Please upload a Unicode text-based " +
+                "PDF (selectable text) or a .txt file; scanned PDFs need OCR, which is not supported yet.");
 
-        return pages;
+        return new ExtractionResult(usable, Math.Max(pageCount, usable.Count));
     }
 
-    private static List<(int Page, string Text)> ExtractWithPdfPig(byte[] bytes)
+    /// <summary>
+    /// True when text looks like binary garbage rather than language:
+    /// a high share of control/replacement/private-use/symbol characters,
+    /// or too few letters/digits/spaces. Real text in any script
+    /// (Latin, Devanagari, ...) passes easily; compressed PDF stream
+    /// bytes decoded as Latin-1 do not.
+    /// </summary>
+    internal static bool IsMostlyGarbage(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return true;
+        var sample = text.Length > 4000 ? text[..4000] : text;
+        int lettersDigitsSpace = 0, garbage = 0, total = 0;
+        foreach (var ch in sample)
+        {
+            total++;
+            if (char.IsLetterOrDigit(ch) || char.IsWhiteSpace(ch)) { lettersDigitsSpace++; continue; }
+            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat is UnicodeCategory.Control or UnicodeCategory.OtherNotAssigned
+                or UnicodeCategory.PrivateUse or UnicodeCategory.Surrogate
+                || ch == '\uFFFD')
+                garbage++;
+            else if (cat.ToString().StartsWith("Symbol") || cat == UnicodeCategory.OtherPunctuation)
+                garbage++;
+            // Ordinary punctuation (.,;:!?()-'"/) counts as neither.
+        }
+        if (total == 0) return true;
+        return garbage > total * 0.10 || lettersDigitsSpace < total * 0.55;
+    }
+
+    private static (List<(int Page, string Text)> Pages, int PageCount) ExtractWithPdfPig(byte[] bytes)
     {
         var pages = new List<(int, string)>();
+        var pageCount = 0;
         try
         {
             using var pdf = PdfDocument.Open(bytes);
+            // True page count from the document catalog, even if some
+            // pages later fail extraction.
+            pageCount = pdf.NumberOfPages;
             foreach (var page in pdf.GetPages())
-                pages.Add((page.Number, ExtractPageText(page)));
+            {
+                try { pages.Add((page.Number, ExtractPageText(page))); }
+                catch (Exception ex) { LogLayer("page", page.Number, ex); }
+            }
         }
         catch (Exception ex)
         {
@@ -66,7 +115,7 @@ public class PdfTextExtractor : IDocumentTextExtractor
             // the raw content-stream fallback in Extract() gets a chance.
             Console.Error.WriteLine($"PdfPig failed to parse PDF, will try raw fallback: {ex.GetType().Name}: {ex.Message}");
         }
-        return pages;
+        return (pages, Math.Max(pageCount, pages.Count));
     }
 
     private static string ExtractPageText(Page page)

@@ -18,7 +18,8 @@ public class RagService(
 
     public async Task<DocumentInfo> IngestAsync(Stream stream, string fileName, long sizeBytes, CancellationToken ct = default)
     {
-        var pages = extractor.Extract(stream, fileName);
+        var extraction = extractor.Extract(stream, fileName);
+        var pages = extraction.Pages;
         var documentId = Guid.NewGuid();
         var chunkCount = 0;
         foreach (var (page, text) in pages)
@@ -30,7 +31,7 @@ public class RagService(
                 chunkCount++;
             }
         }
-        var info = new DocumentInfo(documentId, fileName, pages.Count, chunkCount,
+        var info = new DocumentInfo(documentId, fileName, extraction.PageCount, chunkCount,
             Math.Max(1, sizeBytes / 1024), DateTime.UtcNow, "Indexed");
         store.RegisterDocument(info);
         return info;
