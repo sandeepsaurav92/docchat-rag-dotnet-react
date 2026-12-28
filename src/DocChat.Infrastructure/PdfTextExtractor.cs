@@ -3,7 +3,6 @@ using System.Text.RegularExpressions;
 using DocChat.Core;
 using UglyToad.PdfPig;
 using UglyToad.PdfPig.Content;
-using UglyToad.PdfPig.DocumentLayoutAnalysis.TextExtractor;
 
 namespace DocChat.Infrastructure;
 
@@ -16,9 +15,8 @@ namespace DocChat.Infrastructure;
 /// text. One bad page must never fail the whole upload, so extraction is
 /// layered per page:
 ///   1. Page.Text
-///   2. ContentOrderTextExtractor
-///   3. Words joined with spaces
-///   4. Raw letters concatenated
+///   2. Words joined with spaces
+///   3. Raw letters concatenated
 /// and if PdfPig cannot open/parse the file at all, a last-resort scan
 /// pulls literal strings out of the PDF content streams ((...) Tj / TJ).
 /// Only when every layer yields nothing do we throw a clear
@@ -80,13 +78,6 @@ public class PdfTextExtractor : IDocumentTextExtractor
             if (!string.IsNullOrWhiteSpace(text)) return text;
         }
         catch (Exception ex) { LogLayer("Page.Text", page.Number, ex); }
-
-        try
-        {
-            var text = ContentOrderTextExtractor.GetText(page);
-            if (!string.IsNullOrWhiteSpace(text)) return text;
-        }
-        catch (Exception ex) { LogLayer("ContentOrderTextExtractor", page.Number, ex); }
 
         try
         {
