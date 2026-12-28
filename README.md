@@ -7,12 +7,13 @@ answers grounded **only** in your files — every answer carries citations
 **Live demo:** https://sandeepsaurav92.github.io/docchat-rag-dotnet-react/
 — the React UI hosted free on GitHub Pages, connected to the live API.
 
+**Demo login:** `demo@docchat.io` / `demo1234`
+
 **Live API:** https://docchat-api-htzu.onrender.com
 ([/health](https://docchat-api-htzu.onrender.com/health),
 [/swagger](https://docchat-api-htzu.onrender.com/swagger)) — the ASP.NET Core
 backend hosted free on Render. Note: the free tier sleeps when idle, so the
-first request after a pause can take ~30–60 seconds to wake up. If the API is
-unreachable, the UI falls back to demo mode (sample documents and answers).
+first request after a pause can take ~30–60 seconds to wake up.
 
 Built with **ASP.NET Core 8**, **Semantic Kernel**, **Azure OpenAI** and
 **React + TypeScript (Vite)**. It also runs with **zero API keys**: a local
