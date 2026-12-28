@@ -27,7 +27,11 @@ export const api = {
   async documents(): Promise<DocItem[]> { try { return await req('/api/documents'); } catch { return demoDocs; } },
   async upload(file: File): Promise<DocItem> {
     const form = new FormData(); form.append('file', file);
-    return req('/api/documents', { method: 'POST', body: form });
+    try { return await req('/api/documents', { method: 'POST', body: form }); }
+    catch {
+      // Demo mode (e.g. GitHub Pages, no backend): pretend it indexed fine.
+      return { id: crypto.randomUUID(), name: file.name, pages: 1, chunks: 12, sizeKb: Math.max(1, Math.round(file.size / 1024)), uploadedAt: new Date().toISOString().slice(0, 10), status: 'Indexed (demo)' };
+    }
   },
   async ask(question: string): Promise<ChatMessage> {
     try {

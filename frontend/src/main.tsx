@@ -33,5 +33,5 @@ function Shell() {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <React.StrictMode><BrowserRouter><Shell /></BrowserRouter></React.StrictMode>,
+  <React.StrictMode><BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '') || undefined}><Shell /></BrowserRouter></React.StrictMode>,
 );

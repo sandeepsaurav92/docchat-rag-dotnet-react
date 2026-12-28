@@ -4,6 +4,11 @@ Chat with your documents. Upload PDFs, ask questions in plain English, and get
 answers grounded **only** in your files — every answer carries citations
 (document name, page number, matched snippet, similarity score).
 
+**Live demo (frontend, demo mode):** https://sandeepsaurav92.github.io/docchat-rag-dotnet-react/
+— the React UI hosted free on GitHub Pages. With no backend attached it runs
+in demo mode (sample documents and answers); run the API locally or deploy it
+to a .NET host (e.g. Azure App Service, Render, Railway) for the full pipeline.
+
 Built with **ASP.NET Core 8**, **Semantic Kernel**, **Azure OpenAI** and
 **React + TypeScript (Vite)**. It also runs with **zero API keys**: a local
 hash-embedding + extractive-answer fallback keeps the full RAG pipeline
