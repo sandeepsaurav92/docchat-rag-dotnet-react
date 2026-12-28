@@ -96,7 +96,9 @@ public class PdfTextExtractor : IDocumentTextExtractor
     private static (List<(int Page, string Text)> Pages, int PageCount) ExtractWithPdfPig(byte[] bytes)
     {
         var pages = new List<(int, string)>();
-        var pageCount = 0;
+        // Page count from the Pages tree first, so it survives even if
+        // PdfPig cannot open the file at all.
+        var pageCount = CountFromPagesTree(bytes);
         try
         {
             using var pdf = PdfDocument.Open(bytes);
